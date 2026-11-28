@@ -5,7 +5,7 @@
 #   permissions: { contents: read, security-events: write }
 #   jobs:
 #     sast:
-#       uses: <owner>/sast-rule-pack/.github/workflows/sast.yml@v1
+#       uses: naveengatla-org/sast-rule-pack/.github/workflows/sast.yml@v1
 name: SAST (reusable)
 on:
   workflow_call:
@@ -17,7 +17,7 @@ on:
       rules-repo:
         description: owner/name of the rule pack repo.
         type: string
-        default: <OWNER>/sast-rule-pack  # replaced with the real owner when published
+        default: naveengatla-org/sast-rule-pack
       run-codeql:
         description: Run the CodeQL queries as well as Semgrep.
         type: boolean

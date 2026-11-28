@@ -47,7 +47,7 @@ permissions:
   actions: read
 jobs:
   sast:
-    uses: <OWNER>/sast-rule-pack/.github/workflows/sast.yml@v1
+    uses: naveengatla-org/sast-rule-pack/.github/workflows/sast.yml@v1
     # with:
     #   run-codeql: false                # Semgrep only
 ```
@@ -58,7 +58,7 @@ so a Python-only repo works without any settings.
 | Input | Default | Meaning |
 |---|---|---|
 | `rules-ref` | `v1` | Rule-pack ref to scan with. Keep it equal to the `@ref` you call. |
-| `rules-repo` | `<OWNER>/sast-rule-pack` | Set this if you use a fork of the pack. |
+| `rules-repo` | `naveengatla-org/sast-rule-pack` | Set this if you use a fork of the pack. |
 | `run-codeql` | `true` | Also run the CodeQL queries. |
 | `codeql-languages` | `'["python","java"]'` | JSON list of languages to analyze. Languages with no files are skipped. |
 
@@ -126,7 +126,7 @@ of this and never uploads SARIF, because the fixtures are vulnerable on purpose.
 
 ## Results
 
-### Demo apps ([sast-demo-apps](../sast-demo-apps))
+### Demo apps ([sast-demo-apps](https://github.com/naveengatla/sast-demo-apps))
 
 | App | Planted bugs | Semgrep caught | Unexpected | CodeQL |
 |---|---|---|---|---|
