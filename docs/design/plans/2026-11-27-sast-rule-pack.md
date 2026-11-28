@@ -1,7 +1,5 @@
 # Custom SAST Rule Pack Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Build original Semgrep rules and CodeQL queries for FastAPI and Spring Boot (SQLi, SSRF, missing auth, insecure deserialization, secrets in logs), with test fixtures, a reusable GitHub Actions workflow that uploads SARIF, demo apps, and a false-positive check against 2 public repos.
 
 **Architecture:** There are two sibling git repos in the workspace:
@@ -12,7 +10,7 @@ Semgrep fixtures act as the tests: `# ruleid:` / `# ok:` annotations checked by 
 
 **Tech Stack:** Semgrep CE (pip), CodeQL CLI bundle, Python 3.12 + FastAPI, Java 17 + Spring Boot 3 (Maven wrapper), GitHub Actions (`workflow_call`, `github/codeql-action` v3).
 
-**Spec:** `sast-rule-pack/docs/superpowers/specs/2026-11-26-sast-rule-pack-design.md`
+**Spec:** `sast-rule-pack/docs/design/specs/2026-11-26-sast-rule-pack-design.md`
 
 ## Global Constraints
 
@@ -58,7 +56,7 @@ Semgrep fixtures act as the tests: `# ruleid:` / `# ok:` annotations checked by 
     .github/workflows/ci.yml
     .github/workflows/sast.yml
     README.md
-    docs/superpowers/{specs,plans}/
+    docs/design/{specs,plans}/
   sast-demo-apps/                     (git repo)
     fastapi-app/  app/{main.py, auth.py, db.py, routes_*.py}, requirements.txt, tests/test_smoke.py
     spring-app/   (Spring Initializr project, mvnw) src/main/java/demo/{controller,service,repository,config}/
