@@ -1,0 +1,7 @@
+name: sast-pack/java-tests
+version: 0.0.0
+extractor: java
+tests: .
+dependencies:
+  sast-pack/java-queries: "*"
+  codeql/java-all: "*"

@@ -1,0 +1,20 @@
+edges
+| Controller.java:13:25:13:48 | url : String | Controller.java:14:30:14:32 | url : String | provenance |  |
+| Controller.java:14:30:14:32 | url : String | HttpHelper.java:15:28:15:37 | url : String | provenance |  |
+| Controller.java:18:31:18:54 | url : String | Controller.java:19:36:19:38 | url : String | provenance |  |
+| Controller.java:19:36:19:38 | url : String | HttpHelper.java:11:34:11:43 | url : String | provenance |  |
+| HttpHelper.java:11:34:11:43 | url : String | HttpHelper.java:12:37:12:39 | url | provenance |  |
+| HttpHelper.java:15:28:15:37 | url : String | HttpHelper.java:16:42:16:44 | url | provenance | Sink:MaD:53767 |
+nodes
+| Controller.java:13:25:13:48 | url : String | semmle.label | url : String |
+| Controller.java:14:30:14:32 | url : String | semmle.label | url : String |
+| Controller.java:18:31:18:54 | url : String | semmle.label | url : String |
+| Controller.java:19:36:19:38 | url : String | semmle.label | url : String |
+| HttpHelper.java:11:34:11:43 | url : String | semmle.label | url : String |
+| HttpHelper.java:12:37:12:39 | url | semmle.label | url |
+| HttpHelper.java:15:28:15:37 | url : String | semmle.label | url : String |
+| HttpHelper.java:16:42:16:44 | url | semmle.label | url |
+subpaths
+#select
+| HttpHelper.java:12:37:12:39 | url | Controller.java:18:31:18:54 | url : String | HttpHelper.java:12:37:12:39 | url | Outgoing request URL comes from $@. Check the host against an allow-list before the request. | Controller.java:18:31:18:54 | url | user input |
+| HttpHelper.java:16:42:16:44 | url | Controller.java:13:25:13:48 | url : String | HttpHelper.java:16:42:16:44 | url | Outgoing request URL comes from $@. Check the host against an allow-list before the request. | Controller.java:13:25:13:48 | url | user input |

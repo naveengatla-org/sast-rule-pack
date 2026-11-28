@@ -1,0 +1,28 @@
+edges
+| Controller.java:12:46:12:70 | name : String | Controller.java:13:29:13:32 | name : String | provenance |  |
+| Controller.java:13:29:13:32 | name : String | UserService.java:9:43:9:53 | name : String | provenance |  |
+| Controller.java:17:46:17:71 | email : String | Controller.java:18:34:18:38 | email : String | provenance |  |
+| Controller.java:18:34:18:38 | email : String | UserService.java:13:48:13:59 | email : String | provenance |  |
+| UserRepository.java:11:49:11:59 | name : String | UserRepository.java:12:25:12:73 | ... + ... | provenance |  |
+| UserRepository.java:17:50:17:61 | email : String | UserRepository.java:18:31:18:81 | ... + ... | provenance |  |
+| UserService.java:9:43:9:53 | name : String | UserService.java:10:32:10:35 | name : String | provenance |  |
+| UserService.java:10:32:10:35 | name : String | UserRepository.java:11:49:11:59 | name : String | provenance |  |
+| UserService.java:13:48:13:59 | email : String | UserService.java:14:33:14:37 | email : String | provenance |  |
+| UserService.java:14:33:14:37 | email : String | UserRepository.java:17:50:17:61 | email : String | provenance |  |
+nodes
+| Controller.java:12:46:12:70 | name : String | semmle.label | name : String |
+| Controller.java:13:29:13:32 | name : String | semmle.label | name : String |
+| Controller.java:17:46:17:71 | email : String | semmle.label | email : String |
+| Controller.java:18:34:18:38 | email : String | semmle.label | email : String |
+| UserRepository.java:11:49:11:59 | name : String | semmle.label | name : String |
+| UserRepository.java:12:25:12:73 | ... + ... | semmle.label | ... + ... |
+| UserRepository.java:17:50:17:61 | email : String | semmle.label | email : String |
+| UserRepository.java:18:31:18:81 | ... + ... | semmle.label | ... + ... |
+| UserService.java:9:43:9:53 | name : String | semmle.label | name : String |
+| UserService.java:10:32:10:35 | name : String | semmle.label | name : String |
+| UserService.java:13:48:13:59 | email : String | semmle.label | email : String |
+| UserService.java:14:33:14:37 | email : String | semmle.label | email : String |
+subpaths
+#select
+| UserRepository.java:12:25:12:73 | ... + ... | Controller.java:12:46:12:70 | name : String | UserRepository.java:12:25:12:73 | ... + ... | SQL query built from $@. Use a bind parameter (?) instead of string concatenation. | Controller.java:12:46:12:70 | name | user input |
+| UserRepository.java:18:31:18:81 | ... + ... | Controller.java:17:46:17:71 | email : String | UserRepository.java:18:31:18:81 | ... + ... | SQL query built from $@. Use a bind parameter (?) instead of string concatenation. | Controller.java:17:46:17:71 | email | user input |

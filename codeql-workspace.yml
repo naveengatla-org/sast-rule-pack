@@ -1,0 +1,3 @@
+provide:
+  - "codeql/*/queries/qlpack.yml"
+  - "codeql/*/test/qlpack.yml"

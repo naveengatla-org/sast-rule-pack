@@ -1,0 +1,5 @@
+name: sast-pack/java-queries
+version: 0.1.0
+library: false
+dependencies:
+  codeql/java-all: "*"
