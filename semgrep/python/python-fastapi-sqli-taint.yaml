@@ -1,0 +1,63 @@
+rules:
+  - id: python-fastapi-sqli-taint
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: >-
+      User input from a FastAPI route reaches a SQL query that is built as a string
+      (f-string, `+`, or `%`). An attacker can change the query (SQL injection).
+      Fix: pass the value as a bound parameter instead of building the string,
+      e.g. `cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))` or
+      `db.execute(text("... WHERE id = :id"), {"id": user_id})`.
+    metadata:
+      cwe: "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp: "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      references:
+        - https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+    pattern-sources:
+      # Any parameter of a FastAPI route handler (path, query, body, Request object).
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  @$ROUTER.$METHOD(...)
+                  def $FUNC(..., $PARAM, ...):
+                    ...
+              - pattern-inside: |
+                  @$ROUTER.$METHOD(...)
+                  async def $FUNC(..., $PARAM, ...):
+                    ...
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(get|post|put|patch|delete)$
+          - pattern: $PARAM
+    pattern-sinks:
+      # Only the query argument is a sink; bound parameters (2nd arg) are safe.
+      - patterns:
+          - pattern-either:
+              - pattern: $CONN.execute($QUERY, ...)
+              - pattern: $CONN.executemany($QUERY, ...)
+              - pattern: text($QUERY, ...)
+              - patterns:
+                  # Common project SQL helpers (see README "Customize for your codebase").
+                  - pattern: $HELPER($QUERY, ...)
+                  - metavariable-regex:
+                      metavariable: $HELPER
+                      # Bare `run_sql(...)` or via a module/object: `db.run_sql(...)`.
+                      regex: ^([\w.]+\.)?(run_sql|execute_sql|raw_query)$
+          - focus-metavariable: $QUERY
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: int(...)
+          - pattern: float(...)
+          - pattern: uuid.UUID(...)
+          # SQLAlchemy / SQLModel query builders bind values as parameters.
+          - pattern: select(...)
+          - pattern: insert(...)
+          - pattern: update(...)
+          - pattern: delete(...)
+          - pattern: $Q.where(...)
+          - pattern: $Q.filter(...)
+          - pattern: $Q.filter_by(...)
+          - pattern: $Q.values(...)

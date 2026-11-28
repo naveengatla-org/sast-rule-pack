@@ -1,0 +1,46 @@
+rules:
+  - id: python-fastapi-deser-untrusted
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Data from a FastAPI request is deserialized with an unsafe loader (pickle,
+      dill, marshal, or yaml.load without SafeLoader). A crafted payload can run
+      arbitrary code on the server. Fix: use a data-only format, e.g.
+      `json.loads(body)` or `yaml.safe_load(body)`, and validate it with a Pydantic model.
+    metadata:
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+      owasp: "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      category: security
+      references:
+        - https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  @$ROUTER.$METHOD(...)
+                  def $FUNC(..., $PARAM, ...):
+                    ...
+              - pattern-inside: |
+                  @$ROUTER.$METHOD(...)
+                  async def $FUNC(..., $PARAM, ...):
+                    ...
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(get|post|put|patch|delete)$
+          - pattern: $PARAM
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: pickle.loads($DATA, ...)
+              - pattern: pickle.load($DATA, ...)
+              - pattern: dill.loads($DATA, ...)
+              - pattern: marshal.loads($DATA, ...)
+              - patterns:
+                  - pattern: yaml.load($DATA, ...)
+                  - pattern-not: yaml.load($DATA, Loader=yaml.SafeLoader, ...)
+                  - pattern-not: yaml.load($DATA, Loader=yaml.CSafeLoader, ...)
+                  - pattern-not: yaml.load($DATA, Loader=SafeLoader, ...)
+                  - pattern-not: yaml.load($DATA, Loader=CSafeLoader, ...)
+          - focus-metavariable: $DATA

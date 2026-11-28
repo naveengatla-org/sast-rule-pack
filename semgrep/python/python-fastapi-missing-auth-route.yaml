@@ -1,0 +1,92 @@
+rules:
+  - id: python-fastapi-missing-auth-route
+    languages: [python]
+    severity: WARNING
+    message: >-
+      This FastAPI route has no authentication dependency, but this file uses one
+      elsewhere, so the route is probably missing its auth check (anyone can call it).
+      Fix: add the project's auth dependency, e.g.
+      `def handler(user = Depends(get_current_user))` or `current_user: CurrentUser`, or put
+      the route on a router created with `APIRouter(dependencies=[Depends(get_current_user)])`.
+      If the route is meant to be public, mark it:
+      `# nosemgrep: python-fastapi-missing-auth-route -- public endpoint`.
+    metadata:
+      cwe: "CWE-862: Missing Authorization"
+      owasp: "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      references:
+        - https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+        - https://fastapi.tiangolo.com/tutorial/security/get-current-user/
+    patterns:
+      # Scope: only files that import or define an auth-like dependency. Apps with no auth
+      # scheme at all are never reported.
+      # shortcut: file-level scope; a route file that imports no auth name is skipped even if the
+      # app has auth elsewhere. Upgrade to CodeQL or cross-file analysis if that matters.
+      - pattern-either:
+          - pattern-inside: |
+              from $MOD import $AUTHNAME
+              ...
+          - pattern-inside: |
+              import $AUTHNAME
+              ...
+          - pattern-inside: |
+              def $AUTHNAME(...):
+                ...
+              ...
+          - pattern-inside: |
+              async def $AUTHNAME(...):
+                ...
+              ...
+          - pattern-inside: |
+              $AUTHNAME = Annotated[...]
+              ...
+      - metavariable-regex:
+          metavariable: $AUTHNAME
+          regex: (?i).*(current\w*user|auth|login|verify_?token|require_?user|superuser|principal).*
+      # A route handler (sync or async) on any app/router object, either with no
+      # parameters, or with parameters that contain no auth-like dependency:
+      # Depends(<auth-like>) / Security(<auth-like>), or a `: CurrentUser`-style type.
+      - pattern-either:
+          - pattern: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC():
+                ...
+          - pattern: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC():
+                ...
+          - patterns:
+              - pattern-either:
+                  - pattern: |
+                      @$ROUTER.$METHOD(...)
+                      def $FUNC($...PARAMS):
+                        ...
+                  - pattern: |
+                      @$ROUTER.$METHOD(...)
+                      async def $FUNC($...PARAMS):
+                        ...
+              - metavariable-regex:
+                  metavariable: $...PARAMS
+                  regex: ^(?![\s\S]*(?i:(?:Depends|Security)\(\s*[\w.]*(?:current\w*user|auth|login|verify|require|superuser|principal)|:\s*[\w.]*current\w*user\b))
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|patch|delete)$
+      # Auth declared on the route decorator: @router.get("/", dependencies=[Depends(...)])
+      - pattern-not: |
+          @$ROUTER.$METHOD(..., dependencies=$DEPS, ...)
+          def $FUNC(...):
+            ...
+      - pattern-not: |
+          @$ROUTER.$METHOD(..., dependencies=$DEPS, ...)
+          async def $FUNC(...):
+            ...
+      # Auth declared on the router in the same file: APIRouter(dependencies=[...])
+      # shortcut: router-level deps only seen in same file, use CodeQL or nosemgrep if needed
+      - pattern-not-inside: |
+          $ROUTER = APIRouter(..., dependencies=$DEPS, ...)
+          ...
+      # App-level: FastAPI(dependencies=[...]) protects every route on that app.
+      - pattern-not-inside: |
+          $ROUTER = FastAPI(..., dependencies=$DEPS, ...)
+          ...

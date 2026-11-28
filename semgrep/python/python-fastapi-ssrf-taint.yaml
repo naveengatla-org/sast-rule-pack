@@ -1,0 +1,83 @@
+rules:
+  - id: python-fastapi-ssrf-taint
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: >-
+      User input from a FastAPI route controls the URL of an outgoing HTTP request.
+      An attacker can make the server call internal services or cloud metadata
+      endpoints (SSRF). Fix: check the URL or host against an allow-list before the
+      request, e.g. `if url not in ALLOWED_URLS: raise HTTPException(400)`, or build the
+      URL from a fixed base plus a validated ID.
+    metadata:
+      cwe: "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp: "A10:2021 - Server-Side Request Forgery"
+      confidence: HIGH
+      category: security
+      references:
+        - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  @$ROUTER.$METHOD(...)
+                  def $FUNC(..., $PARAM, ...):
+                    ...
+              - pattern-inside: |
+                  @$ROUTER.$METHOD(...)
+                  async def $FUNC(..., $PARAM, ...):
+                    ...
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(get|post|put|patch|delete)$
+          - pattern: $PARAM
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: requests.$VERB($URL, ...)
+              - pattern: httpx.$VERB($URL, ...)
+              - pattern: urllib.request.urlopen($URL, ...)
+              # Client objects created in the same function: requests.Session(),
+              # httpx.Client(), httpx.AsyncClient(). Recognized by construction, not by
+              # name, so a database `session.delete(item)` is not an HTTP call.
+              # shortcut: clients injected as parameters/globals are not tracked; add them
+              # here if a codebase uses that pattern.
+              - patterns:
+                  - pattern-either:
+                      - pattern-inside: |
+                          $CLIENT = $LIB.$CTOR(...)
+                          ...
+                      - pattern-inside: |
+                          with $LIB.$CTOR(...) as $CLIENT:
+                            ...
+                      - pattern-inside: |
+                          async with $LIB.$CTOR(...) as $CLIENT:
+                            ...
+                  - metavariable-regex:
+                      metavariable: $LIB
+                      regex: ^(requests|httpx)$
+                  - metavariable-regex:
+                      metavariable: $CTOR
+                      regex: ^(Session|Client|AsyncClient)$
+                  - pattern: $CLIENT.$VERB($URL, ...)
+          - metavariable-regex:
+              metavariable: $VERB
+              regex: ^(get|post|put|patch|delete|head|request|stream|urlopen)$
+          - focus-metavariable: $URL
+    pattern-sanitizers:
+      - pattern: int(...)
+      # Allow-list guard: the value is safe after `if x not in ALLOWED: raise/return`
+      # or inside `if x in ALLOWED:`. The set name must look like an allow-list.
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  if $VAL not in $ALLOWED:
+                    ...
+                  ...
+              - pattern-inside: |
+                  if $VAL in $ALLOWED:
+                    ...
+          - metavariable-regex:
+              metavariable: $ALLOWED
+              regex: (?i).*(allow|whitelist|permitted|trusted).*
+          - pattern: $VAL
