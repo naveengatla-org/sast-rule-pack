@@ -1,0 +1,50 @@
+# Tests the rule pack itself. Never uploads SARIF: the fixtures are vulnerable on purpose.
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+env:
+  CODEQL_BUNDLE: codeql-bundle-v2.27.6 # keep in sync with TOOLS.md
+
+jobs:
+  semgrep-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Rule fixtures (ruleid / ok annotations)
+        run: semgrep --test --metrics=off semgrep/
+      - name: No-auth apps must produce zero findings
+        run: |
+          semgrep scan --metrics=off --error --config semgrep/python semgrep/python/noauth/
+          semgrep scan --metrics=off --error --config semgrep/java semgrep/java/noauth/
+
+  codeql-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install CodeQL bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Extract outside the checkout: the bundle's top folder is also named codeql/.
+          gh release download "$CODEQL_BUNDLE" -R github/codeql-action -p codeql-bundle-linux64.tar.gz -D "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/codeql-bundle-linux64.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/codeql" >> "$GITHUB_PATH"
+      - name: Install query packs
+        run: |
+          for p in codeql/java/queries codeql/java/test codeql/python/queries codeql/python/test; do
+            codeql pack install "$p"
+          done
+      - name: Query tests (.expected files)
+        run: codeql test run codeql/java/test codeql/python/test
