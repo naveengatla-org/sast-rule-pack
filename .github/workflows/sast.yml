@@ -54,6 +54,10 @@ jobs:
       # No --error: findings become code scanning alerts instead of failing the job.
       # The pack's own fixtures are vulnerable on purpose, so they are excluded.
       - run: semgrep scan --metrics=off --config "$PACK_DIR/semgrep" --exclude "$PACK_DIR" --sarif --output semgrep.sarif
+      # Semgrep keeps nosemgrep'd findings in SARIF (marked "suppressions"), but code scanning
+      # still opens alerts for them, so drop them before upload.
+      - name: Drop nosemgrep-suppressed results
+        run: python -c "import json,sys; p=sys.argv[1]; s=json.load(open(p)); [r.__setitem__('results',[x for x in r['results'] if not x.get('suppressions')]) for r in s['runs']]; json.dump(s,open(p,'w'))" semgrep.sarif
       - uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: semgrep.sarif
