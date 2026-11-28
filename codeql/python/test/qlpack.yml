@@ -1,0 +1,7 @@
+name: sast-pack/python-tests
+version: 0.0.0
+extractor: python
+tests: .
+dependencies:
+  sast-pack/python-queries: "*"
+  codeql/python-all: "*"
