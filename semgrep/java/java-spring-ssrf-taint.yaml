@@ -1,0 +1,59 @@
+rules:
+  - id: java-spring-ssrf-taint
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: >-
+      User input from a Spring request parameter controls the URL of an outgoing HTTP
+      request. An attacker can make the server call internal services or cloud metadata
+      endpoints (SSRF). Fix: check the host against an allow-list first, e.g.
+      `if (!ALLOWED_HOSTS.contains(URI.create(url).getHost())) throw new ResponseStatusException(BAD_REQUEST);`,
+      or build the URL from a fixed base plus a validated ID.
+    metadata:
+      cwe: "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp: "A10:2021 - Server-Side Request Forgery"
+      confidence: HIGH
+      category: security
+      references:
+        - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  $RET $METHOD(..., @$ANN $TYPE $PARAM, ...) { ... }
+              - pattern-inside: |
+                  $RET $METHOD(..., @$ANN(...) $TYPE $PARAM, ...) { ... }
+          - metavariable-regex:
+              metavariable: $ANN
+              regex: ^(RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|ModelAttribute)$
+          - pattern: $PARAM
+      - pattern: (HttpServletRequest $REQ).getParameter(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern: (RestTemplate $R).$M($URL, ...)
+                  - metavariable-regex:
+                      metavariable: $M
+                      regex: ^(getForObject|getForEntity|postForObject|postForEntity|postForLocation|put|patchForObject|delete|exchange|execute|headForHeaders|optionsForAllow)$
+              - pattern: (WebClient $W).$VERB().uri($URL, ...)
+              # RestClient: Spring Framework 6.1+ replacement for RestTemplate.
+              - pattern: (RestClient $RC).$VERB().uri($URL, ...)
+              - pattern: new URL($URL, ...)
+          - focus-metavariable: $URL
+    pattern-sanitizers:
+      - pattern: Integer.parseInt(...)
+      - pattern: Long.parseLong(...)
+      # Allow-list guard: safe after `if (!ALLOWED.contains(..u..)) throw/return`,
+      # or inside `if (ALLOWED.contains(..u..)) { ... }`.
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  if (!$ALLOWED.contains(<... $VAL ...>)) { ... }
+                  ...
+              - pattern-inside: |
+                  if ($ALLOWED.contains(<... $VAL ...>)) { ... }
+          - metavariable-regex:
+              metavariable: $ALLOWED
+              regex: (?i).*(allow|whitelist|permitted|trusted).*
+          - pattern: $VAL

@@ -1,0 +1,78 @@
+rules:
+  - id: java-spring-missing-auth-handler
+    languages: [java]
+    severity: WARNING
+    message: >-
+      This Spring request handler has no method-security annotation, and neither does
+      its controller class, but this file uses Spring/Jakarta security annotations, so the
+      endpoint is probably missing its authorization check. Fix: annotate the method or the
+      class, e.g. `@PreAuthorize("hasRole('ADMIN')")` or `@Secured("ROLE_USER")`.
+      If the endpoint is meant to be public, mark it:
+      `// nosemgrep: java-spring-missing-auth-handler -- public endpoint`.
+    metadata:
+      cwe: "CWE-862: Missing Authorization"
+      owasp: "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      references:
+        - https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+        - https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html
+    patterns:
+      # Scope: only files that import a method-security annotation. Apps without
+      # Spring Security method security are never reported.
+      # shortcut: file-level scope; misses controllers in a secured app whose file imports no
+      # security annotation, and ignores URL rules in SecurityFilterChain. Upgrade: CodeQL check.
+      - pattern-either:
+          - pattern-inside: |
+              import org.springframework.security.access.prepost.PreAuthorize;
+              ...
+          - pattern-inside: |
+              import org.springframework.security.access.prepost.*;
+              ...
+          - pattern-inside: |
+              import org.springframework.security.access.annotation.Secured;
+              ...
+          - pattern-inside: |
+              import jakarta.annotation.security.RolesAllowed;
+              ...
+          - pattern-inside: |
+              import javax.annotation.security.RolesAllowed;
+              ...
+      - pattern-either:
+          - pattern-inside: |
+              @RestController
+              class $CLASS { ... }
+          - pattern-inside: |
+              @Controller
+              class $CLASS { ... }
+      # A handler method (mapping annotation with or without arguments).
+      - pattern-either:
+          - pattern: |
+              @$MAPPING(...)
+              $RET $METHOD(...) { ... }
+          - pattern: |
+              @$MAPPING
+              $RET $METHOD(...) { ... }
+      - metavariable-regex:
+          metavariable: $MAPPING
+          regex: ^(Get|Post|Put|Patch|Delete|Request)Mapping$
+      # Method-level security annotation.
+      - pattern-not: |
+          @PreAuthorize(...)
+          $RET $METHOD(...) { ... }
+      - pattern-not: |
+          @Secured(...)
+          $RET $METHOD(...) { ... }
+      - pattern-not: |
+          @RolesAllowed(...)
+          $RET $METHOD(...) { ... }
+      # Class-level security annotation covers every method in the class.
+      - pattern-not-inside: |
+          @PreAuthorize(...)
+          class $CLASS { ... }
+      - pattern-not-inside: |
+          @Secured(...)
+          class $CLASS { ... }
+      - pattern-not-inside: |
+          @RolesAllowed(...)
+          class $CLASS { ... }

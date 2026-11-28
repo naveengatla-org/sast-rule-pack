@@ -1,0 +1,55 @@
+rules:
+  - id: java-spring-sqli-taint
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: >-
+      User input from a Spring request parameter reaches a SQL/JPQL query that is
+      built by string concatenation or String.format. An attacker can change the query
+      (SQL injection). Fix: use a bind parameter instead, e.g.
+      `jdbcTemplate.queryForList("SELECT * FROM users WHERE name = ?", name)` or
+      `em.createQuery("... WHERE u.email = :e").setParameter("e", email)`.
+    metadata:
+      cwe: "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp: "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      references:
+        - https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+    pattern-sources:
+      # Spring MVC handler parameters bound from the request.
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  $RET $METHOD(..., @$ANN $TYPE $PARAM, ...) { ... }
+              - pattern-inside: |
+                  $RET $METHOD(..., @$ANN(...) $TYPE $PARAM, ...) { ... }
+          - metavariable-regex:
+              metavariable: $ANN
+              regex: ^(RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|ModelAttribute)$
+          - pattern: $PARAM
+      # Raw servlet request access.
+      - pattern: (HttpServletRequest $REQ).getParameter(...)
+      - pattern: (HttpServletRequest $REQ).getHeader(...)
+    pattern-sinks:
+      # Only the query string is a sink; bind arguments after it are safe.
+      - patterns:
+          - pattern-either:
+              - pattern: (JdbcTemplate $J).$QM($SQL, ...)
+              - pattern: (NamedParameterJdbcTemplate $J).$QM($SQL, ...)
+              - pattern: (Statement $S).$QM($SQL, ...)
+              - pattern: (Connection $C).$QM($SQL, ...)
+              - pattern: (EntityManager $EM).$QM($SQL, ...)
+          - metavariable-regex:
+              metavariable: $QM
+              regex: ^(query\w*|update|batchUpdate|execute\w*|addBatch|prepareStatement|prepareCall|createQuery|createNativeQuery)$
+          - focus-metavariable: $SQL
+      # JdbcClient (Spring Framework 6.1+): the SQL string goes to .sql(...).
+      - patterns:
+          - pattern: (JdbcClient $JC).sql($SQL)
+          - focus-metavariable: $SQL
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: Integer.parseInt(...)
+          - pattern: Long.parseLong(...)
+          - pattern: UUID.fromString(...)
