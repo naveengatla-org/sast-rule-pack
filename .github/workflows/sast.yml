@@ -1,0 +1,111 @@
+# Reusable SAST workflow: runs this pack's Semgrep rules and CodeQL queries on the
+# calling repository and uploads SARIF to GitHub code scanning.
+#
+# Caller:
+#   permissions: { contents: read, security-events: write }
+#   jobs:
+#     sast:
+#       uses: <owner>/sast-rule-pack/.github/workflows/sast.yml@v1
+name: SAST (reusable)
+on:
+  workflow_call:
+    inputs:
+      rules-ref:
+        description: Ref (tag/branch/SHA) of the rule pack to scan with. Keep it equal to the @ref you call.
+        type: string
+        default: v1
+      rules-repo:
+        description: owner/name of the rule pack repo.
+        type: string
+        default: <OWNER>/sast-rule-pack  # replaced with the real owner when published
+      run-codeql:
+        description: Run the CodeQL queries as well as Semgrep.
+        type: boolean
+        default: true
+      codeql-languages:
+        description: JSON array of CodeQL languages to analyze, e.g. '["python"]'.
+        type: string
+        default: '["python","java"]'
+
+permissions:
+  contents: read
+
+env:
+  PACK_DIR: .sast-rule-pack
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.rules-repo }}
+          ref: ${{ inputs.rules-ref }}
+          path: ${{ env.PACK_DIR }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r "$PACK_DIR/requirements-dev.txt"
+      # No --error: findings become code scanning alerts instead of failing the job.
+      # The pack's own fixtures are vulnerable on purpose, so they are excluded.
+      - run: semgrep scan --metrics=off --config "$PACK_DIR/semgrep" --exclude "$PACK_DIR" --sarif --output semgrep.sarif
+      - uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  codeql:
+    if: ${{ inputs.run-codeql }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON(inputs.codeql-languages) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.rules-repo }}
+          ref: ${{ inputs.rules-ref }}
+          path: ${{ env.PACK_DIR }}
+      # A repo without files of this language would make CodeQL fail; skip it instead.
+      - id: detect
+        env:
+          LANGUAGE: ${{ matrix.language }}
+        run: |
+          case "$LANGUAGE" in
+            python) pattern='*.py' ;;
+            java) pattern='*.java' ;;
+            *) pattern='*' ;;
+          esac
+          if git ls-files -- "$pattern" | grep -q .; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No $LANGUAGE files in this repository; skipping CodeQL $LANGUAGE."
+          fi
+      - if: steps.detect.outputs.found == 'true'
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          # Only this pack's queries (not GitHub's default suite), and never its fixtures.
+          config: |
+            disable-default-queries: true
+            queries:
+              - uses: ./${{ env.PACK_DIR }}/codeql/${{ matrix.language }}/queries
+            paths-ignore:
+              - ${{ env.PACK_DIR }}
+      - if: steps.detect.outputs.found == 'true'
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: codeql-${{ matrix.language }}
