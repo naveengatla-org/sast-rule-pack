@@ -10,6 +10,10 @@ real open-source projects ([results](#results)).
 
 All rules and queries are original work.
 
+**See it on a pull request:** [sast-demo-apps PR #1](https://github.com/naveengatla/sast-demo-apps/pull/1)
+
+![Inline Semgrep and CodeQL alerts on a pull request](https://raw.githubusercontent.com/naveengatla/sast-demo-apps/main/docs/demo-pr.png)
+
 ## Rules
 
 | Class | CWE | Semgrep (Python) | Semgrep (Java) |
@@ -154,6 +158,9 @@ Each finding was checked by hand.
   `httpx.AsyncClient()`), not by name. Fixture cases were added for both directions.
 - **SQLi (Python)** (found on the demo app). A module-qualified helper call `db.run_sql(...)`
   was missed. The helper regex now accepts a `module.` or `object.` prefix.
+- **`nosemgrep` on GitHub** (found on the first real run, v1.0.1). Semgrep keeps suppressed
+  findings in its SARIF, marked `suppressions`, and code scanning still opened alerts for them.
+  The workflow now drops suppressed results before upload.
 
 **Fixes from the final code review**, each with a fixture case that failed first:
 - **SQLi (Python):** SQLAlchemy 2.0 builders (`select(...).where(...)`, `update(...).values(...)`)
