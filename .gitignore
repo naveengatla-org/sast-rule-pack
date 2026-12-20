@@ -4,6 +4,5 @@ codeql-bundle-*.tar.gz
 *.sarif
 codeql-db*/
 __pycache__/
-.superpowers/
 *.testproj/
 *.actual
